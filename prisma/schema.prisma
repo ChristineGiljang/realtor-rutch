@@ -105,3 +105,29 @@ model BlogPost {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 }
+
+model SeoPage {
+  path            String   @id
+  primaryKeyword  String
+  metaTitle       String?
+  metaDescription String?
+  h1              String?
+  intro           String?
+  faq             Json?
+  updatedAt       DateTime @updatedAt
+}
+
+model SeoProposal {
+  id             String    @id @default(cuid())
+  path           String
+  primaryKeyword String
+  current        Json
+  proposed       Json
+  status         String    @default("pending")
+  createdAt      DateTime  @default(now())
+  reviewedAt     DateTime?
+  publishedAt    DateTime?
+  revertedAt     DateTime?
+
+  @@index([path, status])
+}

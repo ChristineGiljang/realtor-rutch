@@ -11,6 +11,7 @@ import {
   formatPriceShort,
 } from "@/lib/market-stats";
 import { getCebuCityLotStats } from "@/lib/lot-stats";
+import { getSeoPage } from "@/lib/seo-pages";
 import Breadcrumbs from "@/components/listings/Breadcrumbs";
 import PropertySearchBar from "@/components/search/PropertySearchBar";
 import ListingsResults from "@/components/listings/ListingsResults";
@@ -23,6 +24,7 @@ export const revalidate = 0;
 const SITE_URL = "https://realtor-rutch.com";
 const PATH = "/house-and-lot-for-sale-in-cebu";
 const TITLE = "House and Lot for Sale in Cebu | Realtor Rutch";
+const H1_DEFAULT = "House and Lot for Sale in Cebu";
 const CITY_FILTER_SLUG = "house-and-lot-for-sale";
 
 const CEBU_PLACES = [
@@ -64,17 +66,23 @@ export async function generateMetadata({
 }: Props): Promise<Metadata> {
   const { page } = await searchParams;
   const pageNum = Math.max(1, parseInt(page ?? "1", 10) || 1);
-  const { count, minPrice, maxPrice } = await getStats();
+  const [{ count, minPrice, maxPrice }, seo] = await Promise.all([
+    getStats(),
+    getSeoPage(PATH),
+  ]);
 
-  const description =
+  const defaultDescription =
     count > 0 && minPrice != null && maxPrice != null
       ? `Browse ${count} house and lot ${count === 1 ? "property" : "properties"} for sale in Cebu. Prices from ${formatPriceShort(minPrice)} to ${formatPriceShort(maxPrice)}. Cebu City, Mandaue, Lapu-Lapu, Talisay and more. Book a viewing.`
       : "Browse house and lot for sale in Cebu City, Mandaue, Lapu-Lapu, Talisay and more. Book a viewing with Realtor Rutch.";
 
+  const description = seo?.metaDescription ?? defaultDescription;
+
+  // The approved title only applies to page 1; paginated pages keep their own
   const title =
     pageNum > 1
       ? `House and Lot for Sale in Cebu - Page ${pageNum} | Realtor Rutch`
-      : TITLE;
+      : (seo?.metaTitle ?? TITLE);
 
   const canonical = `${PATH}${pageNum > 1 ? `?page=${pageNum}` : ""}`;
 
@@ -104,6 +112,7 @@ export default async function HouseAndLotForSaleInCebuPage({
     cityCounts,
     areaCounts,
     lotStats,
+    seo,
   ] = await Promise.all([
     queryListings(baseWhere, page, { createdAt: "desc" }),
     getStats(),
@@ -122,6 +131,7 @@ export default async function HouseAndLotForSaleInCebuPage({
     ),
     getAreaCounts(AREAS, baseWhere),
     getCebuCityLotStats(),
+    getSeoPage(PATH),
   ]);
 
   // The long text only shows on page 1, so paginated URLs don't repeat it
@@ -165,14 +175,20 @@ export default async function HouseAndLotForSaleInCebuPage({
             Available Now
           </p>
           <h1 className="text-5xl font-bold text-[#1A1A1A]">
-            House and Lot for Sale in Cebu
+            {seo?.h1 ?? H1_DEFAULT}
           </h1>
           <p className="mt-4 max-w-3xl text-lg leading-relaxed text-[#8B7355]">
-            {stats.count > 0
-              ? `Browse ${stats.count} house and lot ${stats.count === 1 ? "property" : "properties"} for sale in Cebu${rangeText}. `
-              : "Browse house and lot for sale in Cebu. "}
-            Compare homes across Cebu City, Mandaue, Lapu-Lapu, Talisay and
-            nearby towns, then book a viewing with Realtor Rutch.
+            {seo?.intro ? (
+              seo.intro
+            ) : (
+              <>
+                {stats.count > 0
+                  ? `Browse ${stats.count} house and lot ${stats.count === 1 ? "property" : "properties"} for sale in Cebu${rangeText}. `
+                  : "Browse house and lot for sale in Cebu. "}
+                Compare homes across Cebu City, Mandaue, Lapu-Lapu, Talisay and
+                nearby towns, then book a viewing with Realtor Rutch.
+              </>
+            )}
           </p>
         </div>
 
