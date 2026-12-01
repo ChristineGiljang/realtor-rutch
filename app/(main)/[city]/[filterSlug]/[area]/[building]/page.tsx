@@ -27,6 +27,7 @@ import {
   type RawSearchParams,
 } from "@/lib/listing-params";
 import { hubRobots } from "@/lib/hubs";
+import { getSeoPage } from "@/lib/seo-pages";
 import PropertySearchBar from "@/components/search/PropertySearchBar";
 import ListingsResults from "@/components/listings/ListingsResults";
 import Breadcrumbs from "@/components/listings/Breadcrumbs";
@@ -213,13 +214,17 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   // MIN_LISTINGS_FOR_INDEX are noindex but Google can still follow the links.
   const listingCount = stats?.count ?? 0;
 
+  const seo = await getSeoPage(`/${city.slug}/${filter.slug}/${area.slug}/${building.slug}`);
+  const finalTitle = seo?.metaTitle ?? title;
+  const finalDescription = seo?.metaDescription ?? description;
+
   return {
-    title,
-    description,
+    title: seo?.metaTitle ? { absolute: seo.metaTitle } : title,
+    description: finalDescription,
     alternates: {
       canonical: `/${city.slug}/${filter.slug}/${area.slug}/${building.slug}`,
     },
-    openGraph: { title, description },
+    openGraph: { title: finalTitle, description: finalDescription },
     robots: hubRobots(listingCount),
   };
 }
@@ -243,6 +248,8 @@ export default async function BuildingFilterListingsPage(props: Props) {
     city.name,
     filter.label,
   );
+
+  const seo = await getSeoPage(`/${city.slug}/${filter.slug}/${area.slug}/${building.slug}`);
 
   const breadcrumbs = [
     { label: "Home", href: "/" },
@@ -337,10 +344,14 @@ export default async function BuildingFilterListingsPage(props: Props) {
       : ` with prices from ${formatPriceShort(stats.minPrice)} to ${formatPriceShort(stats.maxPrice)}`;
   }
 
-  const intro =
+  const defaultIntro =
     stats && stats.count > 0
       ? `Browse ${stats.count} ${labelLower} listing${stats.count === 1 ? "" : "s"} at ${building.name} in ${area.name}, ${city.name}${rangeText}. Compare units, then book a viewing with Realtor Rutch.`
       : `There are no ${labelLower} listings at ${building.name} right now. Check the links below for other property types and buildings, or send an inquiry and Realtor Rutch will look for you.`;
+
+  // An approved intro only replaces the default when the hub has listings
+  const intro =
+    (stats && stats.count > 0 ? seo?.intro : null) ?? defaultIntro;
 
   return (
     <div className="pt-[120px] min-h-screen bg-[#faf9f6] text-[#1A1A1A]">
@@ -350,7 +361,9 @@ export default async function BuildingFilterListingsPage(props: Props) {
           <p className="text-xs tracking-[0.3em] uppercase text-[#8B7355] mb-3">
             Available Now
           </p>
-          <h1 className="text-5xl font-bold text-[#1A1A1A]">{meta.h1}</h1>
+          <h1 className="text-5xl font-bold text-[#1A1A1A]">
+            {seo?.h1 ?? meta.h1}
+          </h1>
           {showHub && (
             <p className="mt-4 max-w-3xl text-lg leading-relaxed text-[#8B7355]">
               {intro}

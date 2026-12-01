@@ -11,6 +11,7 @@ import {
   getAreaCounts,
   formatPriceShort,
 } from "@/lib/market-stats";
+import { getSeoPage } from "@/lib/seo-pages";
 import Breadcrumbs from "@/components/listings/Breadcrumbs";
 import PropertySearchBar from "@/components/search/PropertySearchBar";
 import ListingsResults from "@/components/listings/ListingsResults";
@@ -65,17 +66,22 @@ export async function generateMetadata({
 }: Props): Promise<Metadata> {
   const { page } = await searchParams;
   const pageNum = Math.max(1, parseInt(page ?? "1", 10) || 1);
-  const { count, minPrice, maxPrice } = await getStats();
+  const [{ count, minPrice, maxPrice }, seo] = await Promise.all([
+    getStats(),
+    getSeoPage(PATH),
+  ]);
 
-  const description =
+  const defaultDescription =
     count > 0 && minPrice != null && maxPrice != null
       ? `Browse ${count} ${count === 1 ? "lot" : "lots"} for sale in Cebu. Prices from ${formatPriceShort(minPrice)} to ${formatPriceShort(maxPrice)}. Cebu City, Mandaue, Cordova, Liloan and more. Book a viewing.`
       : "Browse lots for sale in Cebu City, Mandaue, Cordova, Liloan and more. Send an inquiry to Realtor Rutch and get help finding the right lot.";
 
+  const description = seo?.metaDescription ?? defaultDescription;
+
   const title =
     pageNum > 1
       ? `Lot for Sale in Cebu - Page ${pageNum} | Realtor Rutch`
-      : TITLE;
+      : (seo?.metaTitle ?? TITLE);
 
   const canonical = `${PATH}${pageNum > 1 ? `?page=${pageNum}` : ""}`;
 
@@ -98,6 +104,7 @@ export async function generateMetadata({
 
 export default async function LotForSaleInCebuPage({ searchParams }: Props) {
   const { page } = await searchParams;
+  const seoPromise = getSeoPage(PATH);
 
   const [
     { listings, totalCount, totalPages, currentPage },
@@ -122,6 +129,8 @@ export default async function LotForSaleInCebuPage({ searchParams }: Props) {
     ),
     getAreaCounts(AREAS, baseWhere),
   ]);
+
+  const seo = await seoPromise;
 
   // The long text only shows on page 1, so paginated URLs don't repeat it
   const isFirstPage = currentPage === 1;
@@ -163,12 +172,18 @@ export default async function LotForSaleInCebuPage({ searchParams }: Props) {
             Available Now
           </p>
           <h1 className="text-5xl font-bold text-[#1A1A1A]">
-            Lot for Sale in Cebu
+            {seo?.h1 ?? "Lot for Sale in Cebu"}
           </h1>
           <p className="mt-4 max-w-3xl text-lg leading-relaxed text-[#8B7355]">
-            {stats.count > 0
-              ? `Browse ${stats.count} ${stats.count === 1 ? "lot" : "lots"} for sale in Cebu${rangeText}. Compare lots across Cebu City, Mandaue, Cordova, Liloan and nearby towns, then book a viewing with Realtor Rutch.`
-              : "There are no lots for sale listed in Cebu right now. Send an inquiry and Realtor Rutch will look for one for you."}
+            {stats.count > 0 && seo?.intro ? (
+              seo.intro
+            ) : (
+              <>
+                {stats.count > 0
+                  ? `Browse ${stats.count} ${stats.count === 1 ? "lot" : "lots"} for sale in Cebu${rangeText}. Compare lots across Cebu City, Mandaue, Cordova, Liloan and nearby towns, then book a viewing with Realtor Rutch.`
+                  : "There are no lots for sale listed in Cebu right now. Send an inquiry and Realtor Rutch will look for one for you."}
+              </>
+            )}
           </p>
         </div>
 

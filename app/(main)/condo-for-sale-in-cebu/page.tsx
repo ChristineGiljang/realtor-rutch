@@ -15,6 +15,7 @@ import {
   getAreaCounts,
   formatPriceShort,
 } from "@/lib/market-stats";
+import { getSeoPage } from "@/lib/seo-pages";
 import Breadcrumbs from "@/components/listings/Breadcrumbs";
 import PropertySearchBar from "@/components/search/PropertySearchBar";
 import ListingsResults from "@/components/listings/ListingsResults";
@@ -89,17 +90,22 @@ export async function generateMetadata({
 }: Props): Promise<Metadata> {
   const { page } = await searchParams;
   const pageNum = Math.max(1, parseInt(page ?? "1", 10) || 1);
-  const { count, minPrice, maxPrice } = await getStats();
+  const [{ count, minPrice, maxPrice }, seo] = await Promise.all([
+    getStats(),
+    getSeoPage(PATH),
+  ]);
 
-  const description =
+  const defaultDescription =
     count > 0 && minPrice != null && maxPrice != null
       ? `Browse ${count} ${count === 1 ? "condo" : "condos"} for sale in Cebu City, Mandaue, and Lapu-Lapu. Prices from ${formatPriceShort(minPrice)} to ${formatPriceShort(maxPrice)}. Book a viewing with Realtor Rutch.`
       : "Browse condos for sale in Cebu with Realtor Rutch. Studios to multi-bedroom units in Cebu City and nearby areas.";
 
+  const description = seo?.metaDescription ?? defaultDescription;
+
   const title =
     pageNum > 1
       ? `Condo for Sale in Cebu - Page ${pageNum} | Realtor Rutch`
-      : TITLE;
+      : (seo?.metaTitle ?? TITLE);
 
   const canonical = `${PATH}${pageNum > 1 ? `?page=${pageNum}` : ""}`;
 
@@ -120,6 +126,7 @@ export async function generateMetadata({
 
 export default async function CondoForSaleInCebuPage({ searchParams }: Props) {
   const { page } = await searchParams;
+  const seoPromise = getSeoPage(PATH);
 
   const [
     { listings, totalCount, totalPages, currentPage },
@@ -151,6 +158,8 @@ export default async function CondoForSaleInCebuPage({ searchParams }: Props) {
       })),
     ),
   ]);
+
+  const seo = await seoPromise;
 
   // The long text only shows on page 1, so paginated URLs don't repeat it
   const isFirstPage = currentPage === 1;
@@ -200,14 +209,20 @@ export default async function CondoForSaleInCebuPage({ searchParams }: Props) {
             Available Now
           </p>
           <h1 className="text-5xl font-bold text-[#1A1A1A]">
-            Condo for Sale in Cebu
+            {seo?.h1 ?? "Condo for Sale in Cebu"}
           </h1>
           <p className="mt-4 max-w-3xl text-lg leading-relaxed text-[#8B7355]">
-            {stats.count > 0
-              ? `Browse ${stats.count} ${stats.count === 1 ? "condo" : "condos"} for sale in Cebu${rangeText}. `
-              : "Browse condos for sale in Cebu. "}
-            Compare studios and larger units across Cebu City and nearby areas,
-            then book a viewing with Realtor Rutch.
+            {seo?.intro ? (
+              seo.intro
+            ) : (
+              <>
+                {stats.count > 0
+                  ? `Browse ${stats.count} ${stats.count === 1 ? "condo" : "condos"} for sale in Cebu${rangeText}. `
+                  : "Browse condos for sale in Cebu. "}
+                Compare studios and larger units across Cebu City and nearby areas,
+                then book a viewing with Realtor Rutch.
+              </>
+            )}
           </p>
         </div>
 
