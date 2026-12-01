@@ -213,7 +213,14 @@ export default async function CondoForSaleInCebuPage({ searchParams }: Props) {
           </h1>
           <p className="mt-4 max-w-3xl text-lg leading-relaxed text-[#8B7355]">
             {seo?.intro ? (
-              seo.intro
+              <>
+                {seo.intro}
+                {stats.count > 0 && (
+                  <span className="mt-2 block">
+                    {`Browse ${stats.count} ${stats.count === 1 ? "condo" : "condos"} for sale in Cebu${rangeText}.`}
+                  </span>
+                )}
+              </>
             ) : (
               <>
                 {stats.count > 0
