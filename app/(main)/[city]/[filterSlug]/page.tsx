@@ -19,6 +19,7 @@ import {
   type ListingParams,
   type RawSearchParams,
 } from "@/lib/listing-params";
+import { getSeoPage } from "@/lib/seo-pages";
 import PropertySearchBar from "@/components/search/PropertySearchBar";
 import ListingsResults from "@/components/listings/ListingsResults";
 import Breadcrumbs, { type Crumb } from "@/components/listings/Breadcrumbs";
@@ -146,28 +147,35 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const { city, filter, totalCount } = await getResults(props);
   const meta = getCityListingsMeta(city.name, filter.label);
 
-  const title = fitTitle([
+  const fallbackTitle = fitTitle([
     meta.title,
     `${filter.label} in ${city.name.replace(/ City$/, "")}`,
     filter.label,
   ]);
 
   // Live count (and price range, when it makes sense) for every filter
-  let description = meta.description;
+  let fallbackDescription = meta.description;
   const stats = await getMarketStats(baseWhere(city, filter));
   if (stats.count > 0) {
-    description = buildDescription(
+    fallbackDescription = buildDescription(
       `Browse ${stats.count} ${pluralizeLabel(filter.label, stats.count)} in ${getCityDisplayName(city.name)}.`,
       stats,
       filter.category,
     );
   }
 
+  // Approved SEO text, if any. The approved title already includes
+  // "| Realtor Rutch", so it is shown exactly as written.
+  const seo = await getSeoPage(`/${city.slug}/${filter.slug}`);
+  const title = seo?.metaTitle ? { absolute: seo.metaTitle } : fallbackTitle;
+  const description = seo?.metaDescription || fallbackDescription;
+  const ogTitle = seo?.metaTitle || fallbackTitle;
+
   return {
     title,
     description,
     alternates: { canonical: `/${city.slug}/${filter.slug}` },
-    openGraph: { title, description },
+    openGraph: { title: ogTitle, description },
     // Keep pages with no listings out of Google's index but let it follow links.
     ...(totalCount === 0 ? { robots: { index: false, follow: true } } : {}),
   };
@@ -178,6 +186,10 @@ export default async function CityFilterListingsPage(props: Props) {
     await getResults(props);
 
   const meta = getCityListingsMeta(city.name, filter.label);
+
+  // Approved SEO text for this page (null when nothing is approved)
+  const seo = await getSeoPage(`/${city.slug}/${filter.slug}`);
+  const h1 = seo?.h1 || meta.h1;
 
   // House and lot / condo for sale pages sit under a Cebu-wide hub page.
   const isHouseForSale = filter.type === "house" && filter.category === "sale";
@@ -240,7 +252,14 @@ export default async function CityFilterListingsPage(props: Props) {
           <p className="text-xs tracking-[0.3em] uppercase text-[#8B7355] mb-3">
             Available Now
           </p>
-          <h1 className="text-5xl font-bold text-[#1A1A1A]">{meta.h1}</h1>
+          <h1 className="text-5xl font-bold text-[#1A1A1A]">{h1}</h1>
+
+          {/* Approved intro, page 1 only so paginated URLs don't repeat it */}
+          {seo?.intro && currentPage === 1 && (
+            <p className="mt-5 max-w-3xl text-base leading-relaxed text-[#4a4a4a] whitespace-pre-line">
+              {seo.intro}
+            </p>
+          )}
         </div>
 
         <PropertySearchBar
